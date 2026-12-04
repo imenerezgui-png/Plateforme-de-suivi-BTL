@@ -1,4 +1,5 @@
 import os
+import secrets
 
 from flask import Flask, g, redirect, request, session, url_for
 
@@ -8,13 +9,28 @@ from .i18n import TRANSLATIONS, STATUSES
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _secret_key():
+    # Priority: env var, then a persistent generated key next to the app.
+    key = os.environ.get("SECRET_KEY")
+    if key:
+        return key
+    path = os.path.join(BASE_DIR, ".secret_key")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    key = secrets.token_hex(32)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(key)
+    return key
+
+
 def create_app():
     app = Flask(
         __name__,
         template_folder=os.path.join(BASE_DIR, "templates"),
         static_folder=os.path.join(BASE_DIR, "static"),
     )
-    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-3sg-btl-change-me")
+    app.config["SECRET_KEY"] = _secret_key()
     app.config["DATABASE"] = os.path.join(BASE_DIR, "suivi_btl.sqlite")
     app.config["UPLOAD_FOLDER"] = os.path.join(BASE_DIR, "uploads")
     app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024  # 32 MB
