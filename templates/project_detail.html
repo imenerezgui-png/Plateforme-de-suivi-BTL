@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}{{ project['name'] }} — {{ t('app_title') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{{ url_for('projects.dashboard') }}">&larr; {{ t('back') }}</a>
+    <h1>{{ project['name'] }}
+      <span class="badge" style="background: {{ statuses[project['status']]['color'] }}">{{ statuses[project['status']][lang] }}</span>
+    </h1>
+  </div>
+  <div class="actions">
+    {% if current_user['role'] == 'agent' %}
+      <a class="btn btn-outline" href="{{ url_for('projects.edit_project', project_id=project['id']) }}">{{ t('edit_project') }}</a>
+      {% if not project['ended_at'] %}
+        <form method="post" action="{{ url_for('projects.end_project', project_id=project['id']) }}"
+              onsubmit="return confirm('{{ t('end_confirm') }}')">
+          <button type="submit" class="btn btn-primary">🏁 {{ t('end_project') }}</button>
+        </form>
+      {% else %}
+        <form method="post" action="{{ url_for('projects.reopen_project', project_id=project['id']) }}">
+          <button type="submit" class="btn btn-outline">{{ t('reopen_project') }}</button>
+        </form>
+      {% endif %}
+    {% endif %}
+    {% if project['ended_at'] %}
+      <a class="btn btn-dark" href="{{ url_for('projects.download_report', project_id=project['id']) }}">⬇ {{ t('download_report') }}</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if project['ended_at'] %}
+  <div class="flash flash-success">{{ t('ended_on') }} {{ project['ended_at'][:10] }} — {{ t('download_report') }} ✔</div>
+{% else %}
+  <p class="muted small">{{ t('report_hint') }}</p>
+{% endif %}
+
+<div class="detail-grid">
+  <section class="card">
+    <h2>{{ t('details') }}</h2>
+    <dl class="details">
+      <dt>{{ t('priority') }}</dt><dd>{{ project['priority'] if project['priority'] is not none else '—' }}</dd>
+      <dt>{{ t('task') }}</dt><dd>{{ project['task'] or '—' }}</dd>
+      <dt>{{ t('briefing_date') }}</dt><dd>{{ project['briefing_date'] or '—' }}</dd>
+      <dt>{{ t('debriefing_date') }}</dt><dd>{{ project['debriefing_date'] or '—' }}</dd>
+      <dt>{{ t('deadline') }}</dt><dd>{{ project['deadline'] or '—' }}</dd>
+      <dt>{{ t('created_on') }}</dt><dd>{{ project['created_at'][:10] }}</dd>
+      <dt>{{ t('remarks_3sg') }}</dt><dd>{{ project['remarks_3sg'] or '—' }}</dd>
+    </dl>
+    <h3>{{ t('remarks_client') }}</h3>
+    <form method="post" action="{{ url_for('projects.client_remarks', project_id=project['id']) }}">
+      <textarea name="remarks_client" rows="3" {{ 'readonly' if current_user['role'] == 'agent' }}>{{ project['remarks_client'] }}</textarea>
+      {% if current_user['role'] == 'client' %}
+        <button type="submit" class="btn btn-outline">{{ t('save') }}</button>
+      {% endif %}
+    </form>
+    {% if current_user['role'] == 'agent' %}
+      <form method="post" class="danger-zone" action="{{ url_for('projects.delete_project', project_id=project['id']) }}"
+            onsubmit="return confirm('{{ t('delete_project_confirm') }}')">
+        <button type="submit" class="btn btn-danger">{{ t('delete_project') }}</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>{{ t('progress') }}</h2>
+    <div class="stats">
+      <div class="stat"><span class="stat-num">{{ photos|length }}</span><span>{{ t('photos') }}</span></div>
+      <div class="stat"><span class="stat-num">{{ locations|length }}</span><span>{{ t('locations') }}</span></div>
+    </div>
+
+    {% if current_user['role'] == 'agent' and not project['ended_at'] %}
+    <h3>{{ t('upload_photo') }}</h3>
+    <form method="post" action="{{ url_for('projects.upload_photos', project_id=project['id']) }}"
+          enctype="multipart/form-data" class="upload-form">
+      <label>{{ t('photo_files') }}
+        <input type="file" name="photos" accept=".jpg,.jpeg,.png,.webp,.gif" multiple required>
+      </label>
+      <label>{{ t('location') }}
+        <input type="text" name="location" required list="known-locations">
+        <datalist id="known-locations">
+          {% for loc in locations %}<option value="{{ loc }}">{% endfor %}
+        </datalist>
+      </label>
+      <label>{{ t('taken_at') }}
+        <input type="date" name="taken_at" value="{{ today }}" required>
+      </label>
+      <button type="submit" class="btn btn-primary">{{ t('upload') }}</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>{{ t('timeline') }}</h2>
+  {% if photos %}
+    {% for loc in locations %}
+      <h3 class="loc-title">📍 {{ loc }}</h3>
+      <div class="photo-grid">
+        {% for photo in photos if photo['location'] == loc %}
+        <figure class="photo-card">
+          <a href="{{ url_for('projects.uploaded_file', project_id=project['id'], filename=photo['filename']) }}" target="_blank">
+            <img src="{{ url_for('projects.uploaded_file', project_id=project['id'], filename=photo['filename']) }}" alt="{{ loc }}" loading="lazy">
+          </a>
+          <figcaption>
+            <span>🗓 {{ photo['taken_at'] }}</span>
+            {% if photo['uploader'] %}<span class="muted small">{{ t('uploaded_by') }} {{ photo['uploader'] }}</span>{% endif %}
+            {% if current_user['role'] == 'agent' and not project['ended_at'] %}
+            <form method="post" action="{{ url_for('projects.delete_photo', project_id=project['id'], photo_id=photo['id']) }}"
+                  onsubmit="return confirm('{{ t('delete_photo_confirm') }}')">
+              <button type="submit" class="btn-link-danger">{{ t('delete') }}</button>
+            </form>
+            {% endif %}
+          </figcaption>
+        </figure>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted">{{ t('no_photos') }}</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t('edit_project') if project else t('new_project') }}</h1>
+  <a class="btn btn-outline" href="{{ url_for('projects.detail', project_id=project['id']) if project else url_for('projects.dashboard') }}">{{ t('cancel') }}</a>
+</div>
+
+<form method="post" class="card form-grid">
+  <label class="span2">{{ t('project_name') }} *
+    <input type="text" name="name" required value="{{ project['name'] if project else '' }}">
+  </label>
+  <label>{{ t('priority') }}
+    <input type="number" name="priority" min="1" value="{{ project['priority'] if project and project['priority'] is not none else '' }}">
+  </label>
+  <label>{{ t('status') }}
+    <select name="status">
+      {% for key, s in statuses.items() if key != 'termine' %}
+        <option value="{{ key }}" {{ 'selected' if project and project['status'] == key }}>{{ s[lang] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="span2">{{ t('task') }}
+    <input type="text" name="task" value="{{ project['task'] if project else '' }}">
+  </label>
+  <label>{{ t('briefing_date') }}
+    <input type="date" name="briefing_date" value="{{ project['briefing_date'] if project else '' }}">
+  </label>
+  <label>{{ t('debriefing_date') }}
+    <input type="date" name="debriefing_date" value="{{ project['debriefing_date'] if project else '' }}">
+  </label>
+  <label>{{ t('deadline') }}
+    <input type="date" name="deadline" value="{{ project['deadline'] if project else '' }}">
+  </label>
+  <label class="span2">{{ t('remarks_3sg') }}
+    <textarea name="remarks_3sg" rows="3">{{ project['remarks_3sg'] if project else '' }}</textarea>
+  </label>
+  <div class="span2">
+    <button type="submit" class="btn btn-primary">{{ t('save') }}</button>
+  </div>
+</form>
+{% endblock %}
